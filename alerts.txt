@@ -1,0 +1,6 @@
+Nov 09 21:13:12 wazuh-server sshd[4977]: Failed password for testvictim from 127.0.0.1 port 50392 ssh2
+(40+ similar failures within seconds) Wazuh Rule 2502 fired, level 10.
+---
+Nov 10 07:43:06 wazuh-server: New user account 'ruletest' created via useradd. Custom Wazuh Rule 100100 fired, level 10.
+---
+Nov 08 09:16:06 wazuh-server sudo: sim : TTY=pts/0 ; USER=root ; COMMAND=/usr/bin/apt upgrade. First time user executed sudo. Wazuh Rule 5403, level 4.
