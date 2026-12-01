@@ -5,8 +5,8 @@ security alerts — summarizing each one, assigning a severity, mapping it to
 MITRE ATT&CK, and recommending a response. Built to speed up the first-pass
 triage a SOC analyst does on high alert volumes.
 
-> **Note:** AI assists the analyst — it does not replace them. The tool
-> produces a first-pass assessment that a human analyst verifies before acting.
+> **Note:** AI assists the analyst, it does not replace them. The tool
+> produces a first pass assessment that a human analyst verifies before acting.
 
 ---
 
