@@ -1,113 +1,65 @@
 # AI-Powered SOC Alert Triage Assistant
 
-A Python tool that uses a large language model (LLM) to automatically triage
-security alerts — summarizing each one, assigning a severity, mapping it to
-MITRE ATT&CK, and recommending a response. Built to speed up the first-pass
-triage a SOC analyst does on high alert volumes.
+A Python tool that connects directly to a **Wazuh SIEM**, pulls live security alerts, and uses a large language model (Google Gemini) to triage each one automatically — producing an analyst-style summary, severity rating, MITRE ATT&CK mapping, recommended action, and a false-positive assessment.
 
-> **Note:** AI assists the analyst, it does not replace them. The tool
-> produces a first pass assessment that a human analyst verifies before acting.
-
----
+This started as a tool that read alerts from a file. It now queries a live SIEM over the network, which is the version documented here.
 
 ## What it does
 
-Feed it raw security alerts (e.g., from a Wazuh SIEM) and it returns a clean,
-structured verdict for each one:
+`siem_triage.py` queries the Wazuh indexer for the highest-severity alerts, then sends each one to an LLM with a structured prompt. The model returns a JSON verdict that the script parses and prints as a clean triage report.
 
-- **Summary** — what happened, in plain English
-- **Severity** — Low / Medium / High / Critical
-- **MITRE ATT&CK technique** — the mapped technique ID and name
-- **Recommended action** — what an analyst should do next
-- **False-positive likelihood** — whether it's likely benign, with reasoning
-
-The tool reads alerts from a file, sends each to the LLM with a structured
-prompt, parses the JSON response, and prints an analyst-ready report.
-
----
-
-## Example output
+**Example output:**
 
 ```
-==================================================
-ALERT 1
-==================================================
-Summary:        Multiple failed SSH logins for 'testvictim' from 127.0.0.1 in
-                rapid succession, triggering a high-level Wazuh alert.
-Severity:       Medium
-MITRE:          T1110.001 - Brute Force: Password Guessing
-Action:         Identify the local process initiating the SSH connections and
-                confirm whether an authorized test or misconfigured script is
-                running.
-False Positive? yes - source is localhost and target is a test account,
-                indicating local testing rather than an external adversary.
+ALERT 1  (rule 23506, level 13)
+Summary:        An alert was triggered on a macOS agent indicating a vulnerability to CVE-2026-112478.
+Severity:       High
+MITRE:          T1588.006 - Obtain Capabilities: Vulnerabilities
+Action:         Verify the macOS version and apply patches if unpatched.
+False Positive? yes - based on vulnerability scanning, not observed exploitation.
 ```
-
----
 
 ## How it works
 
-1. **Reads alerts** from `alerts.txt` (alerts separated by `---`).
-2. **Prompts the LLM** with a SOC-analyst role and a strict JSON output format
-   (prompt engineering for structured, reliable results).
-3. **Parses the JSON** response into Python objects so each field is usable.
-4. **Prints a formatted report** for each alert.
-
-```
-alerts.txt  ──►  triage.py  ──►  LLM (Gemini API)  ──►  parsed report
-```
-
----
-
-## Tech
-
-| Component | Choice |
-|---|---|
-| Language | Python 3 |
-| AI | Google Gemini API (LLM) |
-| Skills | Prompt engineering, API integration, JSON parsing, structured output |
-
----
+1. **Pulls alerts** from the Wazuh indexer (`wazuh-alerts-*`) via its REST API, sorted by severity.
+2. **Builds a prompt** from each alert's rule, agent, and log data.
+3. **Sends it to the LLM** (Gemini) with instructions to respond in strict JSON.
+4. **Parses and prints** the triage verdict for each alert.
 
 ## Setup
 
+Requires Python 3. Secrets are passed through environment variables — never hardcoded:
+
 ```bash
-# clone and enter the project
-git clone https://github.com/codinwithsim/ai-triage-assistant.git
-cd ai-triage-assistant
-
-# create and activate a virtual environment
-python3 -m venv venv
-source venv/bin/activate
-
-# install dependencies
-pip install -r requirements.txt
-
-# set your API key (never hardcode it)
-export GEMINI_API_KEY="your-key-here"
-
-# run
-python3 triage.py
+export GEMINI_API_KEY="your-gemini-api-key"
+export WAZUH_IP="your-wazuh-indexer-ip"
+export WAZUH_PASS="your-indexer-admin-password"
 ```
 
----
+Install dependencies:
 
-## Security note
+```bash
+pip install requests google-genai
+```
 
-The API key is read from an environment variable, never hardcoded or committed
-to the repo (see `.gitignore`). Keeping secrets out of source code is a basic
-but critical security practice.
+Run:
 
----
+```bash
+python3 siem_triage.py
+```
 
-## Possible next steps
+## Tech stack
 
-- Pull alerts directly from the Wazuh API instead of a file
-- Add automatic retry logic for API rate limits
-- Output results as JSON/CSV for a dashboard
-- Sort and prioritize alerts by AI-assigned severity
+- Python 3 (`requests`, `google-genai`)
+- Wazuh SIEM (OpenSearch indexer)
+- Google Gemini API
 
----
+## Known limitations
 
-*Built by Simeon Todd (github.com/codinwithsim) to combine security operations
-with practical AI tooling. Companion to my [home SOC lab](https://github.com/codinwithsim/home-soc-lab).*
+- LLM output is non-deterministic — near-identical alerts can occasionally receive different verdicts.
+- The model will assign a MITRE ATT&CK technique even to alerts (such as vulnerability-scan findings) that don't represent adversary behavior. Human analyst review is still required.
+
+## Roadmap
+
+- Filter the query to surface attack alerts (brute force, account creation) alongside vulnerability findings.
+- Export triage results to a report file.
